@@ -49,7 +49,7 @@ function validate(values) {
   return errors
 }
 
-export default function TaskForm({ onAdd }) {
+export default function TaskForm({ onAdd, pending = false, disabled = false }) {
   const [values, setValues] = useState(INITIAL_VALUES)
   const [errors, setErrors] = useState({})
 
@@ -67,22 +67,24 @@ export default function TaskForm({ onAdd }) {
     })
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
+    if (pending || disabled) return
 
     const nextErrors = validate(values)
     setErrors(nextErrors)
 
     if (Object.keys(nextErrors).length > 0) return
 
-    onAdd(values)
-    setValues(INITIAL_VALUES)
+    const saved = await onAdd(values)
+    if (saved) setValues(INITIAL_VALUES)
   }
 
   return (
-    <Card asChild className="task-form"><form onSubmit={handleSubmit} noValidate>
+    <Card asChild className="task-form"><form onSubmit={handleSubmit} noValidate aria-busy={pending}>
       <h2>Добавить задачу</h2>
 
+      <fieldset className="task-form-fields" disabled={pending || disabled}>
       <div className="form-grid">
         <div className="form-field">
           <label htmlFor="task-title">Название</label>
@@ -203,9 +205,10 @@ export default function TaskForm({ onAdd }) {
           )}
         </div>
       </div>
+      </fieldset>
 
-      <Button size="3" type="submit" className="add-button">
-        Добавить
+      <Button size="3" type="submit" className="add-button" disabled={pending || disabled}>
+        {pending ? 'Сохраняем…' : 'Добавить'}
       </Button>
     </form></Card>
   )

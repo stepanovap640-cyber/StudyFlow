@@ -7,25 +7,35 @@ import GanttChart from './components/GanttChart'
 import TaskForm from './components/TaskForm'
 import TaskList from './components/TaskList'
 import LoginScreen from './components/LoginScreen'
-import { loadDemoSession, saveDemoSession } from './utils/session'
+import { useAuth } from './hooks/useAuth'
+import { configurationError } from './lib/supabase'
 import { useTasks } from './hooks/useTasks'
 import { getCurrentMonthKey } from './utils/calendar'
 
 export default function App() {
-  const [signedIn, setSignedIn] = useState(loadDemoSession)
-
-  function handleSessionChange(nextSignedIn) {
-    saveDemoSession(nextSignedIn)
-    setSignedIn(nextSignedIn)
+  const auth = useAuth()
+  if (auth.loading || configurationError || (!auth.session && auth.error)) {
+    return (
+      <main className="app login-page">
+        <header className="app-header"><h1>StudyFlow</h1></header>
+        {auth.loading ? <p role="status">Проверяем вход…</p> : (
+          <div className="task-form">
+            <p className="form-error" role="alert">{configurationError || auth.error}</p>
+            {!configurationError && <Button onClick={auth.retry}>Повторить</Button>}
+          </div>
+        )}
+      </main>
+    )
   }
-
-  return signedIn
-    ? <Planner onLogout={() => handleSessionChange(false)} />
-    : <LoginScreen onLogin={() => handleSessionChange(true)} />
+  return auth.session
+    ? <Planner key={auth.session.user.id} userId={auth.session.user.id}
+        onLogout={auth.signOut} signingOut={auth.signingOut} authError={auth.error} />
+    : <LoginScreen onSignIn={auth.signIn} onSignUp={auth.signUp} />
 }
 
-function Planner({ onLogout }) {
-  const { tasks, addTask, toggleTask, deleteTask } = useTasks()
+function Planner({ userId, onLogout, signingOut, authError }) {
+  const { tasks, loading, loadError, error, adding, pendingIds,
+    retry, addTask, toggleTask, deleteTask } = useTasks(userId)
   const [filter, setFilter] = useState('all')
   const [view, setView] = useState('list')
   const [calendarMonth, setCalendarMonth] = useState(getCurrentMonthKey)
@@ -50,9 +60,9 @@ function Planner({ onLogout }) {
     setIsDeleteDialogOpen(open)
   }
 
-  function handleConfirmDelete() {
-    if (!taskToDelete) return
-    deleteTask(taskToDelete.id)
+  async function handleConfirmDelete() {
+    if (!taskToDelete) return false
+    return deleteTask(taskToDelete.id)
   }
 
   return (
@@ -60,7 +70,9 @@ function Planner({ onLogout }) {
       <header className="app-header">
         <div className="app-header-row">
         <h1>StudyFlow</h1>
-        <Button type="button" variant="outline" color="gray" onClick={onLogout}>Выйти</Button>
+        <Button type="button" variant="outline" color="gray" disabled={signingOut} onClick={onLogout}>
+          {signingOut ? 'Выходим…' : 'Выйти'}
+        </Button>
         </div>
         <p className="app-subtitle">
           Домашние задания и дедлайны — в одном месте
@@ -68,7 +80,9 @@ function Planner({ onLogout }) {
       </header>
 
       <main>
-        <TaskForm onAdd={addTask} />
+        {authError && <p className="form-error" role="alert">{authError}</p>}
+        <TaskForm onAdd={addTask} pending={adding} disabled={loading || Boolean(loadError) || signingOut} />
+        {error && <p className="form-error" role="alert">{error}</p>}
 
         <section className="tasks-section" aria-label="Задачи">
           <div className="tasks-controls">
@@ -88,12 +102,19 @@ function Planner({ onLogout }) {
             </div>
           </div>
 
-          {view === 'list' ? (
+          {loading ? <p role="status">Загрузка задач…</p> : loadError ? (
+            <div>
+              <p className="form-error" role="alert">{loadError}</p>
+              <Button type="button" variant="outline" onClick={retry}>Повторить загрузку</Button>
+            </div>
+          ) : view === 'list' ? (
             <TaskList
               tasks={tasks}
               filter={filter}
               onToggle={toggleTask}
               onDelete={handleDelete}
+              pendingIds={pendingIds}
+              disabled={signingOut}
             />
           ) : view === 'gantt' ? (
             <GanttChart tasks={tasks} filter={filter} />

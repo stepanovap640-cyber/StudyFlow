@@ -1,22 +1,48 @@
 import { Button, Card, TextField } from '@radix-ui/themes'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { getErrorMessage } from '../utils/errors'
 
-export default function LoginScreen({ onLogin }) {
-  const [login, setLogin] = useState('')
+export default function LoginScreen({ onSignIn, onSignUp }) {
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [registering, setRegistering] = useState(false)
+  const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const submitLock = useRef(false)
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
-    if (login !== 'student' || password !== 'demo123') {
-      setError('Неверный логин или пароль.')
+    if (submitLock.current) return
+    const normalizedEmail = email.trim()
+    setError('')
+    setNotice('')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setError('Введите корректный email.')
       return
     }
-    onLogin()
-  }
-
-  function clearError() {
-    setError('')
+    if (!password || (registering && password.length < 8)) {
+      setError(registering ? 'Используйте пароль длиной не менее 8 символов.' : 'Введите пароль.')
+      return
+    }
+    submitLock.current = true
+    setPending(true)
+    try {
+      if (registering) {
+        const hasSession = await onSignUp(normalizedEmail, password)
+        if (!hasSession) {
+          setNotice('Проверьте почту: если адрес доступен для регистрации, придёт письмо с подтверждением. Откройте ссылку и войдите в StudyFlow.')
+          setRegistering(false)
+        }
+      } else {
+        await onSignIn(normalizedEmail, password)
+      }
+      setPassword('')
+    } catch (failure) {
+      setError(getErrorMessage(failure, registering
+        ? 'Не удалось зарегистрироваться. Проверьте данные и попробуйте снова.'
+        : 'Не удалось войти. Проверьте данные и попробуйте снова.'))
+    } finally { submitLock.current = false; setPending(false) }
   }
 
   return (
@@ -26,25 +52,34 @@ export default function LoginScreen({ onLogin }) {
         <p className="app-subtitle">Домашние задания и дедлайны — в одном месте</p>
       </header>
       <Card asChild className="task-form">
-        <form onSubmit={handleSubmit} noValidate aria-labelledby="login-heading">
-          <h2 id="login-heading">Вход в StudyFlow</h2>
-          <p className="login-description">Учебный демо-вход. Логин: student · Пароль: demo123</p>
+        <form onSubmit={handleSubmit} noValidate aria-labelledby="login-heading" aria-busy={pending}>
+          <h2 id="login-heading">{registering ? 'Регистрация в StudyFlow' : 'Вход в StudyFlow'}</h2>
+          <p className="login-description">{registering ? 'Создайте аккаунт, чтобы сохранять свои задачи.' : 'Войдите, чтобы открыть свои задачи.'}</p>
           <div className="login-fields">
             <div className="form-field">
-              <label htmlFor="login">Логин</label>
-              <TextField.Root id="login" name="username" size="3" autoComplete="username"
-                value={login} onChange={(event) => { setLogin(event.target.value); clearError() }}
-                required aria-invalid={Boolean(error)} aria-describedby={error ? 'login-error' : undefined} />
+              <label htmlFor="login">Email</label>
+              <TextField.Root id="login" name="email" type="email" size="3" autoComplete="username"
+                value={email} onChange={(event) => { setEmail(event.target.value); setError(''); setNotice('') }}
+                disabled={pending} required aria-invalid={Boolean(error)} aria-describedby={error ? 'login-error' : undefined} />
             </div>
             <div className="form-field">
               <label htmlFor="password">Пароль</label>
-              <TextField.Root id="password" name="password" type="password" size="3" autoComplete="current-password"
-                value={password} onChange={(event) => { setPassword(event.target.value); clearError() }}
-                required aria-invalid={Boolean(error)} aria-describedby={error ? 'login-error' : undefined} />
+              <TextField.Root id="password" name="password" type="password" size="3"
+                autoComplete={registering ? 'new-password' : 'current-password'}
+                value={password} onChange={(event) => { setPassword(event.target.value); setError('') }}
+                disabled={pending} required aria-invalid={Boolean(error)} aria-describedby={error ? 'login-error' : undefined} />
+              {registering && <p className="login-description">Не менее 8 символов.</p>}
             </div>
             {error && <p className="form-error" id="login-error" role="alert">{error}</p>}
+            {notice && <p role="status">{notice}</p>}
           </div>
-          <Button size="3" type="submit" className="add-button">Войти</Button>
+          <Button size="3" type="submit" className="add-button" disabled={pending}>
+            {pending ? 'Подождите…' : registering ? 'Зарегистрироваться' : 'Войти'}
+          </Button>
+          <Button type="button" variant="ghost" className="auth-switch" disabled={pending}
+            onClick={() => { setRegistering(!registering); setError(''); setNotice(''); setPassword('') }}>
+            {registering ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться'}
+          </Button>
         </form>
       </Card>
     </main>

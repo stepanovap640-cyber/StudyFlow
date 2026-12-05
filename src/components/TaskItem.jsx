@@ -5,7 +5,7 @@ import {
   formatDuration,
 } from '../utils/tasks'
 
-export default function TaskItem({ task, onToggle, onDelete }) {
+export default function TaskItem({ task, onToggle, onDelete, disabled = false }) {
   const checkboxId = `task-${task.id}`
 
   return (
@@ -16,6 +16,7 @@ export default function TaskItem({ task, onToggle, onDelete }) {
         id={checkboxId}
         className="task-checkbox"
         checked={task.completed}
+        disabled={disabled}
         onCheckedChange={() => onToggle(task.id)}
       />
 
@@ -37,6 +38,7 @@ export default function TaskItem({ task, onToggle, onDelete }) {
       <Button variant="soft" color="red"
         type="button"
         className="button button--danger"
+        disabled={disabled}
         onClick={(event) => onDelete(task, event.currentTarget)}
       >
         Удалить

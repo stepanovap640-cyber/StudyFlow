@@ -1,7 +1,7 @@
 import TaskItem from './TaskItem'
 import { EMPTY_MESSAGES, filterTasks, sortTasks } from '../utils/tasks'
 
-export default function TaskList({ tasks, filter, onToggle, onDelete }) {
+export default function TaskList({ tasks, filter, onToggle, onDelete, pendingIds, disabled }) {
   const visibleTasks = filterTasks(sortTasks(tasks), filter)
 
   if (visibleTasks.length === 0) {
@@ -18,6 +18,7 @@ export default function TaskList({ tasks, filter, onToggle, onDelete }) {
           task={task}
           onToggle={onToggle}
           onDelete={onDelete}
+          disabled={disabled || pendingIds?.has(task.id)}
         />
       ))}
     </ul>
