@@ -41,7 +41,8 @@ export function useAuth() {
 
   async function signUp(email, password) {
     const { data, error: authError } = await supabase.auth.signUp({
-      email, password, options: { emailRedirectTo: `${window.location.origin}/` },
+      email, password,
+      options: { emailRedirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).href },
     })
     if (authError) throw authError
     setError('')

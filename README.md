@@ -90,3 +90,18 @@ npm run build
 пользователя. Реальный API-тест двух пользователей не завершён из-за отсутствия
 второго тестового аккаунта; скрипт всех 28 проверок сохранён для будущего запуска.
 Подробный отчёт — artifacts/SUPABASE_VERIFICATION.md.
+
+## CI/CD и GitHub Pages
+
+Подготовлен workflow `.github/workflows/ci-pages.yml`: проверки при PR и push в main,
+публикация main только после успешных тестов, линтера и сборки. PR используют
+заглушки Supabase без production-настроек. Playwright smoke-тест пока не добавлен.
+
+Ручные настройки GitHub/Supabase и первый запуск описаны в
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Ожидаемый адрес:
+https://stepanovap640-cyber.github.io/StudyFlow/.
+
+Локальная разработка остаётся в корне; сборка Pages использует
+`DEPLOY_BASE_PATH=/StudyFlow/`. Подтверждение email возвращает на тот же базовый
+путь. В GitHub нужны repository secrets `VITE_SUPABASE_URL` и
+`VITE_SUPABASE_PUBLISHABLE_KEY`; приватные ключи и пароли для деплоя не нужны.
