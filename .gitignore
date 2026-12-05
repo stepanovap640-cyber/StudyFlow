@@ -60,3 +60,9 @@ credentials.json
 __MACOSX/
 .AppleDouble/
 .LSOverride
+
+# Playwright output and authenticated state
+test-results/
+playwright-report/
+blob-report/
+playwright/.auth/

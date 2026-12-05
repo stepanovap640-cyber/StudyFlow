@@ -1,7 +1,8 @@
 # GitHub Actions и GitHub Pages
 
 Ожидаемый адрес: https://stepanovap640-cyber.github.io/StudyFlow/.
-Workflow подготовлен локально; первый запуск и деплой пока не выполнялись.
+Первый deploy выполнен успешно: https://github.com/stepanovap640-cyber/StudyFlow/actions/runs/47531637875.
+Отдельная задача smoke добавлена локально после этого deploy; её первый CI-запуск ещё не выполнен.
 
 ## Что делает workflow
 
@@ -13,7 +14,8 @@ npm ci, npm test, npm run lint, npm run build и проверку путей р�
 не передаются, артефакт для Pages не загружается, публикация не запускается.
 Настоящие аккаунты и данные Supabase в CI не используются. npm run test:rls
 не входит в CI, поскольку требует двух тестовых аккаунтов и изменяет фикстуры.
-Playwright и браузерный smoke-тест в workflow не добавлены.
+Playwright smoke не запускается в PR; отдельная задача smoke выполняется только
+после успешной публикации main.
 
 Для push/manual на main сборка получает публичную конфигурацию из repository
 secrets. При отсутствующей или недопустимой конфигурации сборка останавливается.
@@ -116,8 +118,9 @@ node --env-file=.env.local scripts/check-pages-env.mjs
 
 После успешного deploy вручную проверьте публичный адрес, загрузку CSS/JS,
 регистрацию и возврат из письма на /StudyFlow/, вход/выход, сохранение задачи,
-календарь, Гант и мобильную форму. Автоматический Playwright smoke-тест добавим
-отдельно после первого успешного деплоя.
+календарь, Гант и мобильную форму. Локальный Playwright smoke опубликованного
+сайта прошёл 8/8 этапов и очистку по подтверждению пользователя. Для CI добавлена
+отдельная задача smoke после deploy; её настройки приведены ниже.
 
 ## Источники
 
@@ -139,5 +142,28 @@ node --env-file=.env.local scripts/check-pages-env.mjs
 - HTTP preview с DEPLOY_BASE_PATH=/StudyFlow/: страница и CSS/JS доступны
   с HTTP 200 и правильными MIME-типами. Проверка не использовала браузер/Playwright
   и не создавала аккаунтов или задач.
-- Реальный запуск GitHub Actions, GitHub Pages и production-подтверждение email
-  ожидают ручной настройки и отдельно согласованных commit/push.
+- После подготовки первый запуск Checks и Deploy GitHub Pages завершился успешно
+  (ссылка в начале документа). Новый CI-smoke ещё ожидает настройки secrets и
+  отдельно согласованных commit/push; локальный smoke уже подтверждён пользователем.
+
+
+## Smoke после deploy: дополнительные ручные настройки
+
+В Settings → Secrets and variables → Actions → Secrets добавьте repository
+secrets SMOKE_TEST_EMAIL и SMOKE_TEST_PASSWORD для подтверждённого тестового
+аккаунта StudyFlow. Пароль не нужен в настройках Pages, Supabase Site URL или
+workflow-файле. Уже добавленные VITE_SUPABASE_URL и
+VITE_SUPABASE_PUBLISHABLE_KEY менять не нужно; они нужны также для API-очистки.
+
+Задача smoke использует Node.js 22, npm ci, установку Chromium и его Linux-
+зависимостей через npx playwright install --with-deps chromium. Только шаг
+Run smoke against published site получает четыре значения через env secrets.
+Права GITHUB_TOKEN для smoke — только contents: read. Публикация отчётов с
+авторизованным состоянием и включение debug/trace не требуются.
+
+После отдельно согласованных commit/push откройте Actions → StudyFlow CI and
+Pages и дождитесь последовательности Checks → Deploy GitHub Pages → Smoke
+published StudyFlow. При отсутствии secrets задача не пропускается, а падает
+с безопасным сообщением о недостающих переменных. Её ошибка не откатывает уже
+опубликованный сайт. Новая CI-задача пока не проверена на GitHub; реальный
+локальный прогон подтверждён пользователем в artifacts/SMOKE_VERIFICATION.md.

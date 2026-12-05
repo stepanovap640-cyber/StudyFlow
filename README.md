@@ -95,13 +95,98 @@ npm run build
 
 Подготовлен workflow `.github/workflows/ci-pages.yml`: проверки при PR и push в main,
 публикация main только после успешных тестов, линтера и сборки. PR используют
-заглушки Supabase без production-настроек. Playwright smoke-тест пока не добавлен.
+заглушки Supabase без production-настроек. Добавлена отдельная задача smoke после
+успешного deploy main; она не выполняется для PR.
 
 Ручные настройки GitHub/Supabase и первый запуск описаны в
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Ожидаемый адрес:
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Публичный адрес:
 https://stepanovap640-cyber.github.io/StudyFlow/.
 
 Локальная разработка остаётся в корне; сборка Pages использует
 `DEPLOY_BASE_PATH=/StudyFlow/`. Подтверждение email возвращает на тот же базовый
 путь. В GitHub нужны repository secrets `VITE_SUPABASE_URL` и
 `VITE_SUPABASE_PUBLISHABLE_KEY`; приватные ключи и пароли для деплоя не нужны.
+
+## Playwright smoke-тест опубликованного сайта
+
+Команда `npm run test:smoke` запускает отдельный Chromium против
+https://stepanovap640-cyber.github.io/StudyFlow/ и выполняет 8 шагов:
+открытие, вход, создание уникальной задачи, проверка списка, F5 и сохранения,
+выполнение, удаление этой задачи через UI и выход.
+
+На новом компьютере сначала выполните:
+
+```sh
+npm ci
+npx playwright install chromium
+```
+
+Нужен существующий тестовый аккаунт StudyFlow с подтверждённым email.
+Реквизиты берутся только из `SMOKE_TEST_EMAIL` и `SMOKE_TEST_PASSWORD`.
+Пароль не записывайте в исходники, `.env`, `.env.local` или команды shell.
+В терминале macOS (zsh) в папке проекта задайте переменные интерактивно:
+
+```sh
+read -r "SMOKE_TEST_EMAIL?Email тестового аккаунта: "
+read -rs "SMOKE_TEST_PASSWORD?Пароль (ввод скрыт, затем Enter): "
+printf '\n'
+export SMOKE_TEST_EMAIL SMOKE_TEST_PASSWORD
+npm run test:smoke
+unset SMOKE_TEST_EMAIL SMOKE_TEST_PASSWORD
+```
+
+Также нужны публичные `VITE_SUPABASE_URL` и `VITE_SUPABASE_PUBLISHABLE_KEY`
+текущего проекта Supabase в существующем `.env.local` или окружении. Они
+используются для независимой сессии аварийной очистки. Приватный ключ и
+service_role не нужны и не принимаются. Проект в `.env.local` должен совпадать
+с проектом опубликованного приложения; при несовпадении тест остановится до
+создания задачи. Приложение локально запускать не требуется.
+
+Тест использует отдельный непостоянный браузерный контекст, headless Chromium
+и уникальные title/subject с UUID. UI-действия адресуют только эту карточку.
+API-очистка в finally фильтрует одновременно по владельцу, точному title и
+subject. Она выполняется и после падения UI/закрытия браузера; после удаления
+повторно проверяется отсутствие задачи. Всего предусмотрены три попытки.
+Служебная сессия завершается отдельно с scope=local, без выхода других устройств.
+
+Пароли, токены и сырые ошибки Playwright не выводятся. Standalone-запуск не
+создаёт trace, HAR, скриншоты, видео, HTML-отчёты или storageState; debug-логи
+отключаются до импорта Playwright. Вывод содержит только текущий шаг и итог.
+Код 0 означает успех всех этапов и очистки; при ошибке возвращается код 1.
+
+Один Ctrl+C инициирует закрытие браузера и штатную очистку; дождитесь завершения.
+Аварийное убийство процесса/компьютера или недоступность Supabase не позволяют
+гарантировать удаление. Если очистка не подтверждена, тест печатает только
+уникальную метку: проверьте точные title и subject в Supabase, не удаляйте
+остальные задачи. Не запускайте несколько smoke-тестов параллельно с одним
+аккаунтом.
+
+Smoke не включён в `npm test`: обычные unit-тесты не запускают браузер и не требуют
+SMOKE_TEST_*. По подтверждению пользователя локальный smoke опубликованного сайта
+успешно прошёл все 8 этапов; финальная очистка задачи также успешна. Результаты
+зафиксированы в [artifacts/SMOKE_VERIFICATION.md](artifacts/SMOKE_VERIFICATION.md).
+
+В workflow добавлена задача **Smoke published StudyFlow** после успешного
+**Deploy GitHub Pages**. Она устанавливает Chromium с Linux-зависимостями и
+запускает `npm run test:smoke`. Checks, сборка и публикация сохраняются.
+Новая задача пока подготовлена локально; первый запуск в GitHub ещё не выполнен.
+
+Ручная настройка: GitHub → Settings → Secrets and variables → Actions → Secrets
+→ New repository secret. Добавьте:
+
+| Имя | Значение |
+| --- | --- |
+| `SMOKE_TEST_EMAIL` | Email подтверждённого тестового аккаунта StudyFlow |
+| `SMOKE_TEST_PASSWORD` | Пароль этого тестового аккаунта |
+
+Существующие `VITE_SUPABASE_URL` и `VITE_SUPABASE_PUBLISHABLE_KEY` оставьте.
+Используйте Repository secrets: environment secrets для этой задачи не настроены.
+Никакие значения не добавляйте в исходники, README или GitHub Variables.
+
+SMOKE_TEST_* передаются только шагу запуска smoke, не npm ci, установке Chromium,
+сборке или публикации. Если secrets отсутствуют, smoke завершится понятной ошибкой,
+а не будет пропущен. При успехе последовательно станут зелёными Checks → Deploy
+GitHub Pages → Smoke published StudyFlow. При падении smoke сайт уже опубликован
+и автоматически не откатывается; посмотрите безопасное сообщение о шаге сбоя.
+Не запускайте новый workflow, пока предыдущий smoke ещё работает. После отдельно
+согласованных commit/push проверим первый CI-прогон.
