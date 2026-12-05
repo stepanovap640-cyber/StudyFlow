@@ -1,0 +1,61 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Environment, credentials, and local configuration
+.env
+.env.*
+.npmrc
+.yarnrc
+.yarnrc.yml
+.tool-versions
+.node-version
+.nvmrc.local
+.direnv/
+.envrc
+.codex/
+.claude/
+*.code-workspace
+secrets/
+credentials/
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+credentials.json
+*service-account*.json
+
+# Archives
+*.[zZ][iI][pP]
+
+# macOS metadata
+.DS_Store?
+._*
+.Spotlight-V100/
+.Trashes/
+.fseventsd/
+.TemporaryItems/
+__MACOSX/
+.AppleDouble/
+.LSOverride
