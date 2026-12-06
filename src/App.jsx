@@ -7,6 +7,8 @@ import GanttChart from './components/GanttChart'
 import TaskForm from './components/TaskForm'
 import TaskList from './components/TaskList'
 import LoginScreen from './components/LoginScreen'
+import ForgotPasswordScreen from './components/ForgotPasswordScreen'
+import NewPasswordScreen from './components/NewPasswordScreen'
 import { useAuth } from './hooks/useAuth'
 import { configurationError } from './lib/supabase'
 import { useTasks } from './hooks/useTasks'
@@ -14,7 +16,8 @@ import { getCurrentMonthKey } from './utils/calendar'
 
 export default function App() {
   const auth = useAuth()
-  if (auth.loading || configurationError || (!auth.session && auth.error)) {
+  const [requestRecovery, setRequestRecovery] = useState(false)
+  if (auth.loading || configurationError) {
     return (
       <main className="app login-page">
         <header className="app-header"><h1>StudyFlow</h1></header>
@@ -27,10 +30,32 @@ export default function App() {
       </main>
     )
   }
+  if (auth.recovery === 'ready' || auth.recovery === 'complete') {
+    return <NewPasswordScreen complete={auth.recovery === 'complete'}
+      onSave={auth.updatePassword} onClose={auth.dismissRecovery} />
+  }
+  if (auth.recovery === 'invalid' || requestRecovery) {
+    return <ForgotPasswordScreen invalidLink={auth.recovery === 'invalid'}
+      onRequest={auth.requestPasswordReset} onBack={async () => {
+        if (auth.recovery === 'invalid') await auth.dismissRecovery()
+        setRequestRecovery(false)
+      }} />
+  }
+  if (auth.recovery === 'pending') {
+    return <main className="app login-page"><p role="status">Проверяем ссылку восстановления…</p></main>
+  }
+  if (!auth.session && auth.error) {
+    return <main className="app login-page">
+      <header className="app-header"><h1>StudyFlow</h1></header>
+      <p className="form-error" role="alert">{auth.error}</p>
+      <Button onClick={auth.retry}>Повторить</Button>
+    </main>
+  }
   return auth.session
     ? <Planner key={auth.session.user.id} userId={auth.session.user.id}
         onLogout={auth.signOut} signingOut={auth.signingOut} authError={auth.error} />
-    : <LoginScreen onSignIn={auth.signIn} onSignUp={auth.signUp} />
+    : <LoginScreen onSignIn={auth.signIn} onSignUp={auth.signUp}
+        onForgotPassword={() => setRequestRecovery(true)} />
 }
 
 function Planner({ userId, onLogout, signingOut, authError }) {

@@ -2,7 +2,7 @@ import { Button, Card, TextField } from '@radix-ui/themes'
 import { useRef, useState } from 'react'
 import { getErrorMessage } from '../utils/errors'
 
-export default function LoginScreen({ onSignIn, onSignUp }) {
+export default function LoginScreen({ onSignIn, onSignUp, onForgotPassword }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [registering, setRegistering] = useState(false)
@@ -76,6 +76,8 @@ export default function LoginScreen({ onSignIn, onSignUp }) {
           <Button size="3" type="submit" className="add-button" disabled={pending}>
             {pending ? 'Подождите…' : registering ? 'Зарегистрироваться' : 'Войти'}
           </Button>
+          {!registering && <Button type="button" variant="ghost" className="auth-switch" disabled={pending}
+            onClick={onForgotPassword}>Забыли пароль?</Button>}
           <Button type="button" variant="ghost" className="auth-switch" disabled={pending}
             onClick={() => { setRegistering(!registering); setError(''); setNotice(''); setPassword('') }}>
             {registering ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться'}

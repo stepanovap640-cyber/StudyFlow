@@ -3,6 +3,8 @@ export function getErrorMessage(error, fallback = 'Не удалось выпо�
   if (error?.code === 'email_not_confirmed') return 'Подтвердите email по ссылке из письма, затем войдите.'
   if (error?.code === 'user_already_exists') return 'Аккаунт уже существует. Попробуйте войти.'
   if (error?.code === 'weak_password') return 'Пароль слишком простой. Используйте более сложный пароль.'
+  if (error?.code === 'same_password') return 'Новый пароль должен отличаться от прежнего.'
+  if (error?.code === 'otp_expired' || error?.code === 'bad_jwt') return 'Ссылка недействительна или срок её действия истёк. Запросите новую ссылку.'
   if (error?.code === 'signup_disabled') return 'Регистрация сейчас отключена.'
   if (error?.status === 429 || error?.code?.includes('rate_limit')) return 'Слишком много попыток. Подождите и попробуйте снова.'
   if (error?.status === 401 || error?.code === 'refresh_token_not_found' || error?.code === 'session_not_found') return 'Сессия истекла. Войдите снова.'
